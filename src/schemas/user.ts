@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isCountryCode } from "@/lib/countries";
+
 /**
  * Mirrors user.AdminResponse in cliptech-api
  * (internal/features/user/dto.go). Go pointer fields serialise to `null`,
@@ -43,8 +45,8 @@ export type UserResponse = {
  * The edit form. Matches AdminUpdateRequest's four writable fields - email is
  * the login identity, and balances belong to the ledger, so neither is here.
  *
- * `country_code` is optional but, when present, must be exactly two letters.
- * Sending it blank clears it.
+ * `country_code` is optional but, when present, must be an assigned ISO 3166
+ * code. Sending it blank clears it.
  */
 export const userFormSchema = z.object({
   name: z.string().trim().min(1, "Name cannot be empty"),
@@ -54,8 +56,8 @@ export const userFormSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .refine((value) => value === "" || /^[A-Za-z]{2}$/.test(value), {
-      message: "Use a two-letter country code, e.g. US",
+    .refine((value) => value === "" || isCountryCode(value), {
+      message: "Use a valid two-letter country code, e.g. US, GB or IN",
     }),
 });
 
