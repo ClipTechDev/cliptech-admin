@@ -97,7 +97,10 @@ export function SubmissionSheet({
                     items={[
                       {
                         label: "Starting views",
-                        value: formatNumber(submission.starting_views),
+                        value:
+                          submission.starting_views === null
+                            ? "Not checked"
+                            : formatNumber(submission.starting_views),
                       },
                       { label: "Raw views", value: formatNumber(submission.raw_views) },
                       {
@@ -111,9 +114,10 @@ export function SubmissionSheet({
                     ]}
                   />
                   <p className="text-muted-foreground mt-3 text-xs">
-                    Starting views were frozen when the post was submitted — views below
-                    that line were not earned here. Payable views are what the campaign
-                    pays for after its minimum and per-post cap.
+                    Starting views are set when the post first passes its checks, and moved
+                    up if it is re-checked after it stopped tracking — views below that line
+                    are never earned here. Payable views are what the campaign pays for after
+                    its minimum and per-post cap.
                   </p>
                 </DetailSection>
 

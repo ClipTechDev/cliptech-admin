@@ -63,7 +63,7 @@ export type Submission = {
   platform_post_id: string;
 
   /** Frozen at submission time; views below this were not earned here. */
-  starting_views: number;
+  starting_views: number | null;
   raw_views: number;
   eligible_views: number;
   payable_views: number;
