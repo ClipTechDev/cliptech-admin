@@ -2,9 +2,14 @@
 
 import { Trash2 } from "lucide-react";
 
-import { formatDateTime, humanise, orDash } from "@/lib/format";
+import { formatDateTime, orDash } from "@/lib/format";
 import { useUserPayoutMethodsQuery } from "@/hooks/use-users";
-import { payoutDetailPairs, type AdminPayoutMethod } from "@/schemas/withdrawal";
+import {
+  payoutDetailLabel,
+  payoutDetailPairs,
+  withdrawalMethodLabel,
+  type AdminPayoutMethod,
+} from "@/schemas/withdrawal";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DetailList } from "@/components/shared/detail-list";
@@ -18,7 +23,7 @@ function MethodCard({ method }: { method: AdminPayoutMethod }) {
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           <span>{orDash(method.label)}</span>
-          <Badge variant="secondary">{humanise(method.method)}</Badge>
+          <Badge variant="secondary">{withdrawalMethodLabel(method.method)}</Badge>
           {method.is_default && <Badge>Default</Badge>}
           {method.deleted_at && (
             <Badge variant="outline">
@@ -32,7 +37,7 @@ function MethodCard({ method }: { method: AdminPayoutMethod }) {
         <DetailList
           items={[
             ...details.map((pair) => ({
-              label: humanise(pair.key),
+              label: payoutDetailLabel(method.method, pair.key),
               value: <span className="break-all">{pair.value}</span>,
             })),
             { label: "Added", value: formatDateTime(method.created_at) },

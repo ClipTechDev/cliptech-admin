@@ -35,7 +35,7 @@ export const WITHDRAWAL_NEXT_STEPS: Record<WithdrawalStatus, string> = {
   pending:
     "Check the creator and where the money is going. If it looks right, click Approve. If not, click Reject and say why.",
   approved:
-    "Send the money using the payment details below, by PayPal or to the crypto wallet. When it's sent, click Mark as paid and paste the transaction ID.",
+    "Send the money using the payment details below, by PayPal, or as USDT on the Ethereum network (ERC-20) to the crypto wallet. When it's sent, click Mark as paid and paste the transaction ID.",
   processing:
     "The payment has been started. Once it has gone through, click Mark as paid. If it bounced or was returned, click Payment failed.",
   paid: "Nothing to do. The money has been sent to the creator.",
@@ -66,12 +66,12 @@ export const WITHDRAWAL_METHODS = ["paypal", "crypto"] as const;
 
 const METHOD_LABELS: Record<string, string> = {
   paypal: "PayPal",
-  crypto: "Crypto wallet",
+  crypto: "USDT (Ethereum / ERC-20)",
 };
 
 const METHOD_ADDRESS_LABELS: Record<string, string> = {
   paypal: "PayPal email",
-  crypto: "Wallet address",
+  crypto: "USDT wallet address (Ethereum / ERC-20)",
 };
 
 export function withdrawalMethodLabel(method: string): string {
