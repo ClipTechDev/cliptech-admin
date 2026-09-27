@@ -154,8 +154,7 @@ export function UserForm({ user }: { user: AdminUser }) {
                   />
                 </FormControl>
                 <FormDescription>
-                  Two letters. Leave blank to keep the current code - the API
-                  has no way to clear it.
+                  Two letters, e.g. US. Leave blank to clear it.
                 </FormDescription>
                 <FormMessage />
               </FormItem>

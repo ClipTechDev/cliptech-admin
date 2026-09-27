@@ -43,9 +43,8 @@ export type UserResponse = {
  * The edit form. Matches AdminUpdateRequest's four writable fields - email is
  * the login identity, and balances belong to the ledger, so neither is here.
  *
- * `country_code` is optional but, when present, must be exactly two letters:
- * the API rejects anything else and has no way to clear it, so a blank field
- * means "leave it alone" and is omitted from the PATCH rather than sent empty.
+ * `country_code` is optional but, when present, must be exactly two letters.
+ * Sending it blank clears it.
  */
 export const userFormSchema = z.object({
   name: z.string().trim().min(1, "Name cannot be empty"),
@@ -96,8 +95,7 @@ export function userFormDiff(
   if (values.name !== user.name) diff.name = values.name;
   if (values.status !== user.status) diff.status = values.status;
   if (values.country !== (user.country ?? "")) diff.country = values.country;
-  // Blank means "unchanged", not "clear it" - the API has no way to unset it.
-  if (values.country_code && values.country_code !== user.country_code) {
+  if (values.country_code !== (user.country_code ?? "")) {
     diff.country_code = values.country_code;
   }
 
