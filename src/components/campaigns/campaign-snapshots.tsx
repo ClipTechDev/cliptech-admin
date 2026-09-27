@@ -44,7 +44,7 @@ export function CampaignSnapshots({ campaignId }: { campaignId: string }) {
       isLoading={isLoading && !data}
       error={error}
       isEmpty={snapshots.length === 0}
-      emptyMessage="No payout thresholds have been crossed yet."
+      emptyMessage="No earnings released yet. Release them from this page once the campaign has ended."
       onRetry={() => void refetch()}
     >
       <div className="space-y-4">

@@ -129,8 +129,8 @@ export function SubmissionSheet({
                     ]}
                   />
                   <p className="text-muted-foreground mt-3 text-xs">
-                    Pending is earned but not yet paid — it moves to credited when the
-                    campaign next crosses a payout threshold.
+                    Pending is earned but not yet paid — it moves to credited once the
+                    campaign has ended and you release its earnings from the campaign page.
                   </p>
                 </DetailSection>
 
