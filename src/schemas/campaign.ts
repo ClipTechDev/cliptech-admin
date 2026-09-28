@@ -46,6 +46,8 @@ export type Campaign = {
   rules: string | null;
   content_links: string[];
   hashtags: string[];
+  mentions: Record<string, string>;
+  caption_phrases: string[];
   allowed_platforms: string[];
 
   cpm: number;
@@ -142,6 +144,9 @@ const MAX_TEXT = 10000;
 const MAX_LINKS = 20;
 const MAX_HASHTAGS = 10;
 const MAX_HASHTAG_LEN = 100;
+const MAX_MENTION_LEN = 50;
+const MAX_PHRASES = 5;
+const MAX_PHRASE_LEN = 150;
 const MAX_RULES = 20;
 /** minCampaignRun: a campaign must run for at least an hour. */
 const MIN_RUN_MS = 60 * 60 * 1000;
@@ -169,6 +174,18 @@ export const campaignFormSchema = z
     content_links: z.string(),
     /** Comma or space separated in the input; split and cleaned on submit. */
     hashtags: z.string(),
+    mentions: z.record(
+      z.string(),
+      z
+        .string()
+        .transform((value) => cleanHandle(value))
+        .refine((value) => value.length <= MAX_MENTION_LEN, `At most ${MAX_MENTION_LEN} characters`)
+        .refine(
+          (value) => /^[\p{L}\p{N}_.]*$/u.test(value),
+          "Only letters, numbers, dots and underscores"
+        )
+    ),
+    caption_phrases: z.string(),
     allowed_platforms: z
       .array(z.string())
       .min(1, "Pick at least one platform")
@@ -250,6 +267,14 @@ export const campaignFormSchema = z
       message: "Tags may only contain letters, numbers and underscores",
     }
   )
+  .refine((values) => splitPhrases(values.caption_phrases).length <= MAX_PHRASES, {
+    path: ["caption_phrases"],
+    message: `At most ${MAX_PHRASES} phrases`,
+  })
+  .refine(
+    (values) => splitPhrases(values.caption_phrases).every((p) => p.length <= MAX_PHRASE_LEN),
+    { path: ["caption_phrases"], message: `Each phrase must be at most ${MAX_PHRASE_LEN} characters` }
+  )
   .refine(
     (values) => new Date(values.ends_at).getTime() > new Date(values.starts_at).getTime(),
     { path: ["ends_at"], message: "Must be after the start date" }
@@ -319,6 +344,43 @@ export function splitHashtags(value: string): string[] {
   return tags;
 }
 
+export function cleanHandle(value: string): string {
+  return value.trim().replace(/^@+/, "").trim();
+}
+
+export function splitPhrases(value: string): string[] {
+  const seen = new Set<string>();
+  const phrases: string[] = [];
+
+  for (const line of value.split("\n")) {
+    const phrase = line.split(/\s+/).filter(Boolean).join(" ");
+    if (phrase === "") continue;
+    const key = phrase.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    phrases.push(phrase);
+  }
+
+  return phrases;
+}
+
+export function mentionsPayload(values: CampaignFormValues): Record<string, string> {
+  const mentions: Record<string, string> = {};
+  for (const platform of values.allowed_platforms) {
+    const handle = cleanHandle(values.mentions[platform] ?? "");
+    if (handle !== "") mentions[platform] = handle;
+  }
+  return mentions;
+}
+
+function sameMentions(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) {
+    if ((a[key] ?? "") !== (b[key] ?? "")) return false;
+  }
+  return true;
+}
+
 export function campaignFormDefaults(
   campaign?: Campaign,
   ruleTypes: RuleType[] = []
@@ -330,6 +392,8 @@ export function campaignFormDefaults(
     rules: campaign?.rules ?? "",
     content_links: (campaign?.content_links ?? []).join("\n"),
     hashtags: (campaign?.hashtags ?? []).join(", "),
+    mentions: { ...(campaign?.mentions ?? {}) },
+    caption_phrases: (campaign?.caption_phrases ?? []).join("\n"),
     allowed_platforms: campaign?.allowed_platforms ?? [],
     cpm: campaign?.cpm ?? 0,
     total_budget: campaign?.total_budget ?? 0,
@@ -401,6 +465,8 @@ export function campaignCreatePayload(
     rules: values.rules,
     content_links: splitLinks(values.content_links),
     hashtags: splitHashtags(values.hashtags),
+    mentions: mentionsPayload(values),
+    caption_phrases: splitPhrases(values.caption_phrases),
     allowed_platforms: values.allowed_platforms,
     cpm: values.cpm,
     total_budget: values.total_budget,
@@ -437,6 +503,14 @@ export function campaignFormDiff(
 
   const tags = splitHashtags(values.hashtags);
   if (tags.join(",") !== (campaign.hashtags ?? []).join(",")) diff.hashtags = tags;
+
+  const mentions = mentionsPayload(values);
+  if (!sameMentions(mentions, campaign.mentions ?? {})) diff.mentions = mentions;
+
+  const phrases = splitPhrases(values.caption_phrases);
+  if (phrases.join("\n") !== (campaign.caption_phrases ?? []).join("\n")) {
+    diff.caption_phrases = phrases;
+  }
 
   const platforms = [...values.allowed_platforms].sort();
   if (platforms.join(",") !== [...campaign.allowed_platforms].sort().join(",")) {

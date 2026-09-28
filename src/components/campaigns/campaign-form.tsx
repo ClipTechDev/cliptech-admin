@@ -317,6 +317,64 @@ function CampaignFormFields({
               </FormItem>
             )}
           />
+
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Required mention</p>
+              <p className="text-muted-foreground text-sm">
+                Optional, one handle per platform. A post on that platform must @mention it in
+                its caption, or it is turned away on submit with the handle to add.
+              </p>
+            </div>
+            {values.allowed_platforms.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                Pick allowed platforms below to set a mention for each.
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {values.allowed_platforms.map((platform) => (
+                  <FormField
+                    key={platform}
+                    control={form.control}
+                    name={`mentions.${platform}`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-muted-foreground font-normal">
+                          {platformLabel(platform)}
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="@brand"
+                            {...field}
+                            value={field.value ?? ""}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <FormField
+            control={form.control}
+            name="caption_phrases"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Required caption text</FormLabel>
+                <FormControl>
+                  <Textarea rows={3} placeholder="Link in bio&#10;Use code SUMMER" {...field} />
+                </FormControl>
+                <FormDescription>
+                  Optional, one phrase per line, up to 5. Every phrase must appear somewhere in
+                  the caption; capital letters and extra spaces are ignored.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </Fieldset>
 
         <Fieldset legend="Payout terms">

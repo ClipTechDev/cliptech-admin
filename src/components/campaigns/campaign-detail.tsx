@@ -243,6 +243,42 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
       </section>
 
       <section className="min-w-0 space-y-2">
+        <h3 className="text-sm font-semibold">Required mention</h3>
+        {Object.keys(campaign.mentions ?? {}).length === 0 ? (
+          <p className="text-muted-foreground text-sm">None.</p>
+        ) : (
+          <ul className="flex flex-wrap gap-1.5">
+            {Object.entries(campaign.mentions).map(([platform, handle]) => (
+              <li
+                key={platform}
+                className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs"
+              >
+                {platformLabel(platform)}: <span className="font-mono">@{handle}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="min-w-0 space-y-2">
+        <h3 className="text-sm font-semibold">Required caption text</h3>
+        {(campaign.caption_phrases ?? []).length === 0 ? (
+          <p className="text-muted-foreground text-sm">None.</p>
+        ) : (
+          <ul className="flex flex-wrap gap-1.5">
+            {campaign.caption_phrases.map((phrase) => (
+              <li
+                key={phrase}
+                className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs"
+              >
+                &ldquo;{phrase}&rdquo;
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="min-w-0 space-y-2">
         <h3 className="text-sm font-semibold">Content links</h3>
         {campaign.content_links.length === 0 ? (
           <p className="text-muted-foreground text-sm">None.</p>

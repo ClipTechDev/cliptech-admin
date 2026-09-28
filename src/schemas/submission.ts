@@ -129,6 +129,8 @@ export const SUBMISSION_ISSUE_CODES = [
   "missing_hashtags",
   "views_unavailable",
   "page_not_joined",
+  "missing_mention",
+  "missing_caption_text",
 ] as const;
 
 const ISSUE_LABELS: Record<SubmissionIssueCode, string> = {
@@ -139,6 +141,8 @@ const ISSUE_LABELS: Record<SubmissionIssueCode, string> = {
   missing_hashtags: "Required hashtags are missing from the caption",
   views_unavailable: "The post doesn't report views (e.g. a photo, not a video)",
   page_not_joined: "Posted from a page that hasn't joined this campaign",
+  missing_mention: "The required mention is missing from the caption",
+  missing_caption_text: "Required caption text is missing",
 };
 
 export function issueLabel(issue: SubmissionIssue): string {
