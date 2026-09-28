@@ -178,10 +178,12 @@ export const campaignFormSchema = z
       z.string(),
       z
         .string()
-        .transform((value) => cleanHandle(value))
-        .refine((value) => value.length <= MAX_MENTION_LEN, `At most ${MAX_MENTION_LEN} characters`)
         .refine(
-          (value) => /^[\p{L}\p{N}_.]*$/u.test(value),
+          (value) => cleanHandle(value).length <= MAX_MENTION_LEN,
+          `At most ${MAX_MENTION_LEN} characters`
+        )
+        .refine(
+          (value) => /^[\p{L}\p{N}_.]*$/u.test(cleanHandle(value)),
           "Only letters, numbers, dots and underscores"
         )
     ),
@@ -392,7 +394,9 @@ export function campaignFormDefaults(
     rules: campaign?.rules ?? "",
     content_links: (campaign?.content_links ?? []).join("\n"),
     hashtags: (campaign?.hashtags ?? []).join(", "),
-    mentions: { ...(campaign?.mentions ?? {}) },
+    mentions: Object.fromEntries(
+      SOCIAL_PLATFORMS.map((platform) => [platform, campaign?.mentions?.[platform] ?? ""])
+    ),
     caption_phrases: (campaign?.caption_phrases ?? []).join("\n"),
     allowed_platforms: campaign?.allowed_platforms ?? [],
     cpm: campaign?.cpm ?? 0,
