@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, ExternalLink } from "lucide-react";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 
 import {
   formatCurrency,
@@ -9,7 +10,8 @@ import {
   humanise,
   platformLabel,
 } from "@/lib/format";
-import { useCampaignQuery } from "@/hooks/use-campaigns";
+import { campaignsKeys, useCampaignQuery } from "@/hooks/use-campaigns";
+import { eligibilityKeys } from "@/hooks/use-eligibility";
 import { useUrlParam } from "@/hooks/use-url-param";
 import { committed, type Campaign } from "@/schemas/campaign";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +54,13 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
     error,
     refetch,
   } = useCampaignQuery(campaignId);
+  const queryClient = useQueryClient();
+  const membersFetching = useIsFetching({ queryKey: eligibilityKeys.members(campaignId) }) > 0;
+
+  const refreshAll = () => {
+    void queryClient.invalidateQueries({ queryKey: campaignsKeys.detail(campaignId) });
+    void queryClient.invalidateQueries({ queryKey: eligibilityKeys.members(campaignId) });
+  };
 
   // The open submission lives in the URL, so a post under review can be
   // linked to a colleague without them having to hunt for it.
@@ -83,8 +92,8 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
             actions={
               <>
                 <RefreshButton
-                  onRefresh={() => void refetch()}
-                  isRefreshing={isFetching}
+                  onRefresh={refreshAll}
+                  isRefreshing={isFetching || membersFetching}
                   updatedAt={dataUpdatedAt}
                 />
                 <Button
