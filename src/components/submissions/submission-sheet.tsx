@@ -11,6 +11,7 @@ import {
   orDash,
   platformLabel,
 } from "@/lib/format";
+import { useCampaignQuery } from "@/hooks/use-campaigns";
 import { useSubmissionQuery } from "@/hooks/use-submissions";
 import { useUserQuery } from "@/hooks/use-users";
 import { Button } from "@/components/ui/button";
@@ -89,6 +90,8 @@ export function SubmissionSheet({
                     View creator
                   </Button>
                 </div>
+
+                <SourceContent campaignId={submission.campaign_id} />
 
                 <SubmissionActions submission={submission} />
 
@@ -211,5 +214,37 @@ function SubmissionMeta({ submission }: { submission: import("@/schemas/submissi
         { label: "Post URL", value: orDash(submission.post_url), wide: true },
       ]}
     />
+  );
+}
+
+function SourceContent({ campaignId }: { campaignId: string }) {
+  const { data: campaign } = useCampaignQuery(campaignId);
+  if (!campaign) return null;
+
+  return (
+    <DetailSection
+      title="Source content"
+      description="Check the post is clipped from this campaign's source material before approving it."
+    >
+      {campaign.content_links.length === 0 ? (
+        <p className="text-muted-foreground text-sm">This campaign has no source links.</p>
+      ) : (
+        <ul className="space-y-1">
+          {campaign.content_links.map((link) => (
+            <li key={link} className="min-w-0">
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex max-w-full items-center gap-1 text-sm hover:underline"
+              >
+                <span className="truncate">{link}</span>
+                <ExternalLink className="size-3 shrink-0" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </DetailSection>
   );
 }
