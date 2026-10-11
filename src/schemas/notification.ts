@@ -16,6 +16,7 @@ export const NOTIFICATION_TYPES = [
   "campaign_ended",
   "submission_approved",
   "submission_rejected",
+  "submission_denied",
   "submission_invalidated",
   "earnings_credited",
   "withdrawal_approved",
