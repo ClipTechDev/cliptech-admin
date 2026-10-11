@@ -1,24 +1,17 @@
 "use client";
 
-import { useUrlParam } from "@/hooks/use-url-param";
-import { SubmissionSheet } from "@/components/submissions/submission-sheet";
+import * as React from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+
 import { SubmissionsTable } from "@/components/submissions/submissions-table";
 
-/**
- * The standalone submissions screen: the same table and sheet the campaign
- * page uses, with the open post kept in the URL so a review can be handed to
- * somebody else as a link.
- */
 export function SubmissionsBrowser() {
-  const [openSubmission, setOpenSubmission] = useUrlParam("submission");
+  const router = useRouter();
+  const legacy = useSearchParams().get("submission");
 
-  return (
-    <>
-      <SubmissionsTable onSelect={setOpenSubmission} />
-      <SubmissionSheet
-        submissionId={openSubmission}
-        onOpenChange={(open) => !open && setOpenSubmission(null)}
-      />
-    </>
-  );
+  React.useEffect(() => {
+    if (legacy) router.replace(`/submissions/${legacy}`);
+  }, [legacy, router]);
+
+  return <SubmissionsTable onSelect={(id) => router.push(`/submissions/${id}`)} />;
 }

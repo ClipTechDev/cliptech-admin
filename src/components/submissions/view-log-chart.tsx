@@ -1,30 +1,50 @@
 "use client";
 
 import * as React from "react";
+import { format } from "date-fns";
 
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
 import type { ViewLog } from "@/schemas/submission";
 
-/**
- * Views over time for one post - the shape of its tracker history.
- *
- * Two series, because the gap between them is the question an admin is here
- * to answer: raw views are what the platform reports, payable views are what
- * the campaign will actually pay for. A post whose raw line climbs while its
- * payable line flattens has hit the campaign's per-post cap or is accruing
- * views that don't qualify, and no table of numbers shows that as fast.
- *
- * Earnings are deliberately NOT a third line. They are money, not views, and
- * putting a second y-scale on the same plot is the one thing a chart must
- * never do; the figure lives in the table below and in the tooltip.
- */
+const HEIGHT = 340;
+const PAD = { top: 16, right: 20, bottom: 40, left: 56 };
+const MAX_DOTS = 150;
 
-const HEIGHT = 220;
-const PAD = { top: 16, right: 16, bottom: 28, left: 48 };
+export type ChartMode = "total" | "gained";
+export type SeriesKey = "raw" | "eligible" | "payable";
 
-type Point = { x: number; y: number; log: ViewLog };
+export type ChartReading = {
+  log: ViewLog;
+  time: number;
+  gained: Record<SeriesKey, number>;
+  earnedDelta: number;
+};
 
-export function ViewLogChart({ logs }: { logs: ViewLog[] }) {
+export const SERIES: { key: SeriesKey; name: string; color: string }[] = [
+  { key: "raw", name: "Raw views", color: "var(--chart-1)" },
+  { key: "eligible", name: "Eligible views", color: "var(--chart-4)" },
+  { key: "payable", name: "Payable views", color: "var(--chart-2)" },
+];
+
+const TOTAL: Record<SeriesKey, (log: ViewLog) => number> = {
+  raw: (log) => log.raw_views,
+  eligible: (log) => log.eligible_views,
+  payable: (log) => log.payable_views,
+};
+
+export function ViewLogChart({
+  readings,
+  failures,
+  mode,
+  visible,
+  startingViews,
+}: {
+  readings: ChartReading[];
+  failures: ViewLog[];
+  mode: ChartMode;
+  visible: SeriesKey[];
+  startingViews: number | null;
+}) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(720);
   const [active, setActive] = React.useState<number | null>(null);
@@ -37,86 +57,57 @@ export function ViewLogChart({ logs }: { logs: ViewLog[] }) {
     return () => observer.disconnect();
   }, []);
 
-  // Oldest first: a time axis has to run forwards, and the API returns the
-  // history newest-first.
-  const ordered = React.useMemo(
-    () => [...logs].sort((a, b) => +new Date(a.tracked_at) - +new Date(b.tracked_at)),
-    [logs]
-  );
+  const lines = SERIES.filter((line) => visible.includes(line.key));
 
-  // A failed poll still writes a row - that is the point of the table - but
-  // its zeroes are "we couldn't read the post", not "the post has no views".
-  // Plotting them would draw a crash that never happened, so they are marked
-  // on the axis instead and left out of the lines.
-  const readings = ordered.filter((log) => !log.fetch_error);
-  const failures = ordered.filter((log) => log.fetch_error);
-
-  const plotWidth = Math.max(width - PAD.left - PAD.right, 10);
-  const plotHeight = HEIGHT - PAD.top - PAD.bottom;
-
-  const scales = React.useMemo(() => {
-    if (readings.length === 0) return null;
-
-    const times = ordered.map((log) => +new Date(log.tracked_at));
-    const minX = Math.min(...times);
-    const maxX = Math.max(...times);
-    const maxY = Math.max(...readings.map((log) => log.raw_views), 1);
-
-    const x = (time: number) =>
-      PAD.left + (maxX === minX ? plotWidth / 2 : ((time - minX) / (maxX - minX)) * plotWidth);
-    const y = (value: number) => PAD.top + plotHeight - (value / maxY) * plotHeight;
-
-    return { x, y, maxY, minX, maxX };
-  }, [ordered, readings, plotWidth, plotHeight]);
-
-  if (readings.length === 0) {
+  if (readings.length === 0 || lines.length === 0) {
     return (
-      <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
-        {ordered.length === 0
-          ? "No tracking readings yet."
-          : "Every reading so far failed to fetch - see the errors below."}
+      <p className="text-muted-foreground rounded-lg border border-dashed p-10 text-center text-sm">
+        {lines.length === 0
+          ? "Turn on at least one series to see the chart."
+          : failures.length > 0
+            ? "Every reading in this range failed to fetch - see the table below."
+            : "No readings in this range."}
       </p>
     );
   }
 
-  const { x, y, maxY } = scales!;
+  const valueOf = (reading: ChartReading, key: SeriesKey) =>
+    mode === "total" ? TOTAL[key](reading.log) : reading.gained[key];
 
-  const series = [
-    {
-      key: "raw" as const,
-      name: "Raw views",
-      color: "var(--chart-1)",
-      points: readings.map<Point>((log) => ({
-        x: x(+new Date(log.tracked_at)),
-        y: y(log.raw_views),
-        log,
-      })),
-      value: (log: ViewLog) => log.raw_views,
-    },
-    {
-      key: "payable" as const,
-      name: "Payable views",
-      color: "var(--chart-2)",
-      points: readings.map<Point>((log) => ({
-        x: x(+new Date(log.tracked_at)),
-        y: y(log.payable_views),
-        log,
-      })),
-      value: (log: ViewLog) => log.payable_views,
-    },
-  ];
+  const plotWidth = Math.max(width - PAD.left - PAD.right, 10);
+  const plotHeight = HEIGHT - PAD.top - PAD.bottom;
 
-  const ticks = niceTicks(maxY, 4);
+  const times = [...readings.map((reading) => reading.time), ...failures.map((log) => +new Date(log.tracked_at))];
+  const minX = Math.min(...times);
+  const maxX = Math.max(...times);
+
+  const values = readings.flatMap((reading) => lines.map((line) => valueOf(reading, line.key)));
+  const start = mode === "total" && visible.includes("raw") ? startingViews : null;
+  const dataMin = Math.min(...values, ...(start !== null ? [start] : []));
+  const dataMax = Math.max(...values, ...(start !== null ? [start] : []), 1);
+  const ticks = niceTicks(mode === "gained" ? Math.min(0, dataMin) : dataMin, dataMax, 5);
+  const minY = ticks[0];
+  const maxY = ticks[ticks.length - 1];
+
+  const x = (time: number) =>
+    PAD.left + (maxX === minX ? plotWidth / 2 : ((time - minX) / (maxX - minX)) * plotWidth);
+  const y = (value: number) =>
+    PAD.top + plotHeight - ((value - minY) / (maxY - minY || 1)) * plotHeight;
+
+  const spanDays = (maxX - minX) / 86_400_000;
+  const dayTicks = Math.max(2, Math.floor(plotWidth / 130));
+  const withTime = spanDays < dayTicks;
+  const timeTicks = timeAxis(minX, maxX, withTime ? Math.max(2, Math.floor(plotWidth / 180)) : dayTicks);
+  const tickFormat = withTime ? "MMM d, h:mm a" : "MMM d";
+  const showDots = readings.length <= MAX_DOTS;
 
   function pointerIndex(event: React.PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     const offsetX = event.clientX - rect.left;
-    // Nearest reading by x, so the pointer only has to be closest rather than
-    // land on a 2px line.
     let nearest = 0;
     let best = Infinity;
-    series[0].points.forEach((point, index) => {
-      const distance = Math.abs(point.x - offsetX);
+    readings.forEach((reading, index) => {
+      const distance = Math.abs(x(reading.time) - offsetX);
       if (distance < best) {
         best = distance;
         nearest = index;
@@ -125,51 +116,17 @@ export function ViewLogChart({ logs }: { logs: ViewLog[] }) {
     return nearest;
   }
 
-  const activeLog = active !== null ? readings[active] : null;
-  const activeX = active !== null ? series[0].points[active].x : 0;
+  const activeReading = active !== null ? (readings[active] ?? null) : null;
+  const activeX = activeReading ? x(activeReading.time) : 0;
 
   return (
     <div ref={containerRef} className="w-full">
-      {/* Identity never rests on colour alone: the legend names both series,
-          and the tooltip repeats the names on every reading. */}
-      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-        {series.map((line) => (
-          <span key={line.key} className="text-muted-foreground flex items-center gap-1.5 text-xs">
-            <svg width="14" height="2" aria-hidden="true">
-              <line
-                x1="0"
-                y1="1"
-                x2="14"
-                y2="1"
-                stroke={line.color}
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
-            {line.name}
-          </span>
-        ))}
-        {failures.length > 0 && (
-          <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-            <svg width="10" height="10" aria-hidden="true">
-              <path
-                d="M2 2 L8 8 M8 2 L2 8"
-                stroke="var(--destructive)"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-            {failures.length} failed {failures.length === 1 ? "poll" : "polls"}
-          </span>
-        )}
-      </div>
-
       <div className="relative">
         <svg
           width={width}
           height={HEIGHT}
           role="img"
-          aria-label={`Raw and payable views across ${readings.length} tracking readings`}
+          aria-label={`${mode === "total" ? "Total" : "Gained"} views across ${readings.length} tracking ${readings.length === 1 ? "reading" : "readings"}`}
           tabIndex={0}
           className="focus-visible:ring-ring/50 touch-none rounded outline-none focus-visible:ring-2"
           onPointerMove={(event) => setActive(pointerIndex(event))}
@@ -177,7 +134,6 @@ export function ViewLogChart({ logs }: { logs: ViewLog[] }) {
           onFocus={() => setActive((current) => current ?? readings.length - 1)}
           onBlur={() => setActive(null)}
           onKeyDown={(event) => {
-            // Keyboard reaches the same readings the pointer does.
             if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
               event.preventDefault();
               setActive((current) => {
@@ -203,36 +159,61 @@ export function ViewLogChart({ logs }: { logs: ViewLog[] }) {
                 y={y(tick)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                className="fill-muted-foreground text-[10px] tabular-nums"
+                className="fill-muted-foreground text-[11px] tabular-nums"
               >
                 {compact(tick)}
               </text>
             </g>
           ))}
 
-          {/* First and last reading only - a label under every point is noise. */}
-          <text
-            x={PAD.left}
-            y={HEIGHT - 8}
-            className="fill-muted-foreground text-[10px]"
-          >
-            {shortDate(readings[0].tracked_at)}
-          </text>
-          {readings.length > 1 && (
-            <text
-              x={width - PAD.right}
-              y={HEIGHT - 8}
-              textAnchor="end"
-              className="fill-muted-foreground text-[10px]"
-            >
-              {shortDate(readings[readings.length - 1].tracked_at)}
-            </text>
+          {timeTicks.map((tick, index) => (
+            <g key={tick}>
+              <line
+                x1={x(tick)}
+                y1={PAD.top}
+                x2={x(tick)}
+                y2={PAD.top + plotHeight + 4}
+                stroke="currentColor"
+                strokeWidth="1"
+                className="text-border"
+              />
+              <text
+                x={x(tick)}
+                y={HEIGHT - 12}
+                textAnchor={index === 0 ? "start" : index === timeTicks.length - 1 ? "end" : "middle"}
+                className="fill-muted-foreground text-[11px]"
+              >
+                {format(new Date(tick), tickFormat)}
+              </text>
+            </g>
+          ))}
+
+          {start !== null && (
+            <g>
+              <line
+                x1={PAD.left}
+                y1={y(start)}
+                x2={width - PAD.right}
+                y2={y(start)}
+                stroke="currentColor"
+                strokeDasharray="4 4"
+                className="text-muted-foreground/70"
+              />
+              <text
+                x={width - PAD.right}
+                y={y(start) - 5}
+                textAnchor="end"
+                className="fill-muted-foreground text-[10px]"
+              >
+                Starting views · {formatNumber(start)}
+              </text>
+            </g>
           )}
 
           {failures.map((log) => (
             <path
               key={log.id}
-              d={crossPath(x(+new Date(log.tracked_at)), PAD.top + plotHeight + 6, 3)}
+              d={crossPath(x(+new Date(log.tracked_at)), PAD.top + plotHeight + 10, 3)}
               stroke="var(--destructive)"
               strokeWidth="1.5"
               strokeLinecap="round"
@@ -242,23 +223,42 @@ export function ViewLogChart({ logs }: { logs: ViewLog[] }) {
             </path>
           ))}
 
-          {series.map((line) =>
-            line.points.length === 1 ? (
-              <circle key={line.key} cx={line.points[0].x} cy={line.points[0].y} r="4" fill={line.color} />
-            ) : (
-              <path
-                key={line.key}
-                d={linePath(line.points)}
-                fill="none"
-                stroke={line.color}
-                strokeWidth="2"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            )
-          )}
+          {lines.map((line) => {
+            const points = readings.map((reading) => ({
+              x: x(reading.time),
+              y: y(valueOf(reading, line.key)),
+            }));
+            return (
+              <g key={line.key}>
+                {points.length > 1 && (
+                  <path
+                    d={points
+                      .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(2)},${p.y.toFixed(2)}`)
+                      .join(" ")}
+                    fill="none"
+                    stroke={line.color}
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                )}
+                {(showDots || points.length === 1) &&
+                  points.map((p, i) => (
+                    <circle
+                      key={i}
+                      cx={p.x}
+                      cy={p.y}
+                      r={points.length === 1 ? 4.5 : 3.5}
+                      fill={line.color}
+                      stroke="var(--card)"
+                      strokeWidth="1.5"
+                    />
+                  ))}
+              </g>
+            );
+          })}
 
-          {active !== null && (
+          {activeReading && (
             <g pointerEvents="none">
               <line
                 x1={activeX}
@@ -269,15 +269,13 @@ export function ViewLogChart({ logs }: { logs: ViewLog[] }) {
                 strokeWidth="1"
                 className="text-muted-foreground/50"
               />
-              {series.map((line) => (
+              {lines.map((line) => (
                 <circle
                   key={line.key}
-                  cx={line.points[active].x}
-                  cy={line.points[active].y}
-                  r="4"
+                  cx={activeX}
+                  cy={y(valueOf(activeReading, line.key))}
+                  r="5"
                   fill={line.color}
-                  /* A 2px surface ring keeps the marker legible where the two
-                     series cross. */
                   stroke="var(--card)"
                   strokeWidth="2"
                 />
@@ -286,31 +284,44 @@ export function ViewLogChart({ logs }: { logs: ViewLog[] }) {
           )}
         </svg>
 
-        {activeLog && (
+        {activeReading && (
           <div
-            className="bg-popover text-popover-foreground pointer-events-none absolute top-2 z-10 min-w-40 rounded-lg border p-2 shadow-md"
+            className="bg-popover text-popover-foreground pointer-events-none absolute top-2 z-10 w-56 rounded-lg border p-2.5 shadow-md"
             style={{
-              // Flip to the left of the crosshair near the right edge so the
-              // readout never leaves the plot.
-              left: Math.min(Math.max(activeX + 12, 0), Math.max(width - 176, 0)),
+              left:
+                activeX + 12 + 224 > width
+                  ? Math.max(activeX - 12 - 224, 0)
+                  : activeX + 12,
             }}
           >
-            <p className="text-muted-foreground mb-1 text-xs">
-              {formatDateTime(activeLog.tracked_at)}
+            <p className="text-muted-foreground mb-1.5 text-xs">
+              {formatDateTime(activeReading.log.tracked_at)}
             </p>
-            {series.map((line) => (
+            {SERIES.map((line) => (
               <p key={line.key} className="flex items-baseline gap-2 text-sm">
                 <svg width="10" height="2" className="shrink-0" aria-hidden="true">
                   <line x1="0" y1="1" x2="10" y2="1" stroke={line.color} strokeWidth="2" />
                 </svg>
-                {/* Value leads, name follows: the reader already has the
-                    series and wants the number. */}
                 <span className="font-medium tabular-nums">
-                  {formatNumber(line.value(activeLog))}
+                  {formatNumber(TOTAL[line.key](activeReading.log))}
                 </span>
-                <span className="text-muted-foreground text-xs">{line.name}</span>
+                <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+                  {line.name}
+                </span>
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {signed(activeReading.gained[line.key])}
+                </span>
               </p>
             ))}
+            <p className="text-muted-foreground mt-1.5 flex justify-between border-t pt-1.5 text-xs">
+              <span>
+                Earned{" "}
+                <span className="text-foreground font-medium tabular-nums">
+                  {formatCurrency(activeReading.log.earnings)}
+                </span>
+              </span>
+              <span className="tabular-nums">CPM {formatCurrency(activeReading.log.cpm)}</span>
+            </p>
           </div>
         )}
       </div>
@@ -318,21 +329,33 @@ export function ViewLogChart({ logs }: { logs: ViewLog[] }) {
   );
 }
 
-function linePath(points: Point[]): string {
-  return points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
+export function signed(value: number): string {
+  if (value === 0) return "±0";
+  return `${value > 0 ? "+" : "−"}${formatNumber(Math.abs(value))}`;
 }
 
 function crossPath(cx: number, cy: number, r: number): string {
   return `M${cx - r},${cy - r} L${cx + r},${cy + r} M${cx + r},${cy - r} L${cx - r},${cy + r}`;
 }
 
-/** Round tick values, so the axis reads 0 / 5k / 10k rather than 0 / 4.7k. */
-function niceTicks(max: number, count: number): number[] {
-  const rough = max / count;
-  const magnitude = 10 ** Math.floor(Math.log10(rough || 1));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= rough) ?? magnitude * 10;
+function niceTicks(min: number, max: number, count: number): number[] {
+  if (max <= min) max = min + 1;
+  const rough = (max - min) / count;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step = Math.max(
+    [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= rough) ?? magnitude * 10,
+    1
+  );
+  const start = Math.floor(min / step) * step;
   const ticks: number[] = [];
-  for (let value = 0; value <= max + step / 2; value += step) ticks.push(Math.round(value));
+  for (let value = start; value < max + step; value += step) ticks.push(Math.round(value));
+  return ticks;
+}
+
+function timeAxis(min: number, max: number, count: number): number[] {
+  if (max === min) return [min];
+  const ticks: number[] = [];
+  for (let i = 0; i <= count; i++) ticks.push(min + ((max - min) * i) / count);
   return ticks;
 }
 
@@ -340,8 +363,4 @@ function compact(value: number): string {
   return new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(
     value
   );
-}
-
-function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }

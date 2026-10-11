@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, ExternalLink } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -12,7 +13,6 @@ import {
 } from "@/lib/format";
 import { campaignsKeys, useCampaignQuery } from "@/hooks/use-campaigns";
 import { eligibilityKeys } from "@/hooks/use-eligibility";
-import { useUrlParam } from "@/hooks/use-url-param";
 import { committed, type Campaign } from "@/schemas/campaign";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,6 @@ import { CampaignSettle } from "@/components/campaigns/campaign-settle";
 import { CampaignSnapshots } from "@/components/campaigns/campaign-snapshots";
 import { CampaignStatusActions } from "@/components/campaigns/campaign-status-actions";
 import { CampaignStatusBadge } from "@/components/campaigns/campaign-status-badge";
-import { SubmissionSheet } from "@/components/submissions/submission-sheet";
 import { SubmissionsTable } from "@/components/submissions/submissions-table";
 
 /**
@@ -62,9 +61,7 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
     void queryClient.invalidateQueries({ queryKey: eligibilityKeys.members(campaignId) });
   };
 
-  // The open submission lives in the URL, so a post under review can be
-  // linked to a colleague without them having to hunt for it.
-  const [openSubmission, setOpenSubmission] = useUrlParam("submission");
+  const router = useRouter();
 
   return (
     <QueryState isLoading={isLoading} error={error} onRetry={() => void refetch()}>
@@ -170,7 +167,10 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
             </div>
 
             <TabsContent value="submissions" className="min-w-0 pt-4">
-              <SubmissionsTable campaignId={campaign.id} onSelect={setOpenSubmission} />
+              <SubmissionsTable
+                campaignId={campaign.id}
+                onSelect={(id) => router.push(`/submissions/${id}`)}
+              />
             </TabsContent>
 
             <TabsContent value="members" className="min-w-0 pt-4">
@@ -189,11 +189,6 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
               <CampaignForm campaign={campaign} />
             </TabsContent>
           </Tabs>
-
-          <SubmissionSheet
-            submissionId={openSubmission}
-            onOpenChange={(open) => !open && setOpenSubmission(null)}
-          />
         </div>
       )}
     </QueryState>

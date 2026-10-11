@@ -126,9 +126,11 @@ export function DateRangePicker({
   disabled,
   align = "start",
   numberOfMonths = 2,
+  defaultMonth,
 }: {
   from?: string;
   to?: string;
+  defaultMonth?: string;
   onChange: (range: { from: string; to: string }) => void;
   id?: string;
   className?: string;
@@ -179,7 +181,7 @@ export function DateRangePicker({
           <Calendar
             mode="range"
             numberOfMonths={numberOfMonths}
-            defaultMonth={fromDate}
+            defaultMonth={fromDate ?? fromWire(defaultMonth)}
             selected={selected}
             onSelect={(range) =>
               onChange({ from: toWire(range?.from), to: toWire(range?.to) })

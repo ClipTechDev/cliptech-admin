@@ -34,7 +34,6 @@ export default async function CampaignDetailPage({
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      {/* CampaignDetail reads ?submission= to decide which post is open. */}
       <Suspense fallback={null}>
         <CampaignDetail campaignId={id} />
       </Suspense>

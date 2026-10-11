@@ -88,6 +88,31 @@ export function useSubmissionQuery(id: string | null) {
   return useQuery({ ...submissionDetailOptions(id ?? ""), enabled: Boolean(id) });
 }
 
+const LOGS_PAGE_SIZE = 100;
+const LOGS_MAX_PAGES = 30;
+
+export function useSubmissionAllLogsQuery(id: string) {
+  return useQuery({
+    queryKey: [...submissionsKeys.detail(id), "logs", "all"] as const,
+    queryFn: async () => {
+      const logs: ViewLogsResponse["logs"] = [];
+      let total = 0;
+
+      for (let page = 1; page <= LOGS_MAX_PAGES; page++) {
+        const response = await clientFetch<ViewLogsResponse>(`/admin/submissions/${id}/logs`, {
+          query: { page, limit: LOGS_PAGE_SIZE },
+        });
+        logs.push(...response.logs);
+        total = response.pagination.total;
+        if (response.logs.length < LOGS_PAGE_SIZE || logs.length >= total) break;
+      }
+
+      return { logs, total, truncated: logs.length < total };
+    },
+    enabled: Boolean(id),
+  });
+}
+
 export function useSubmissionLogsQuery(id: string | null, page: number, limit = 50) {
   return useQuery({
     ...submissionLogsOptions(id ?? "", page, limit),
