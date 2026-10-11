@@ -62,7 +62,20 @@ export function TrackingHistory({
     const readings: ChartReading[] = [];
     const failures: ViewLog[] = [];
 
-    let previous: ViewLog | null = null;
+    // What the very first reading is measured against: the post as it stood
+    // when it was submitted, having earned nothing. Without it the first
+    // reading shows no gain and every total below comes out short by whatever
+    // that reading already carried. Not known when the oldest readings were
+    // not loaded, so the first one shown then gains nothing.
+    let previous: Pick<ViewLog, "raw_views" | "eligible_views" | "payable_views" | "earnings"> | null =
+      data?.truncated
+        ? null
+        : {
+            raw_views: startingViews ?? ordered.find((log) => !log.fetch_error)?.raw_views ?? 0,
+            eligible_views: 0,
+            payable_views: 0,
+            earnings: 0,
+          };
 
     for (const log of ordered) {
       if (log.fetch_error) {
@@ -83,7 +96,7 @@ export function TrackingHistory({
     }
 
     return { readings, failures };
-  }, [data]);
+  }, [data, startingViews]);
 
   const range = rangeFor(preset, custom, all.readings.at(-1)?.time ?? null);
 
@@ -158,7 +171,11 @@ export function TrackingHistory({
           <StatCard
             label="Views gained"
             value={signed(rawGained)}
-            hint={days >= 1 ? `${formatNumber(Math.round(rawGained / days))} per day` : "in this range"}
+            hint={
+              first && last && days >= 1
+                ? `${formatNumber(Math.round((last.log.raw_views - first.log.raw_views) / days))} per day`
+                : "in this range"
+            }
           />
           <StatCard label="Payable gained" value={signed(payableGained)} hint="after minimum and cap" />
           <StatCard label="Earned in range" value={formatCurrency(earned)} />

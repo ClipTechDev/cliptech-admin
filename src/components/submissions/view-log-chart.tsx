@@ -343,7 +343,11 @@ function niceTicks(min: number, max: number, count: number): number[] {
   const rough = (max - min) / count;
   const magnitude = 10 ** Math.floor(Math.log10(rough));
   const step = Math.max(
-    [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= rough) ?? magnitude * 10,
+    [1, 2, 2.5, 5, 10]
+      .map((m) => m * magnitude)
+      // Views are whole numbers; a 2.5 step would label its gridlines 3, 5, 8.
+      .filter((s) => Number.isInteger(s))
+      .find((s) => s >= rough) ?? magnitude * 10,
     1
   );
   const start = Math.floor(min / step) * step;
