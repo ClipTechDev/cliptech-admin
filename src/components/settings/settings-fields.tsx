@@ -32,7 +32,7 @@ export function Grid({ children }: { children: ReactNode }) {
  * A Go duration field.
  *
  * Text rather than a number-plus-unit pair because that is what crosses the
- * wire and what sits in the settings file - an operator comparing this screen
+ * wire and what sits in the stored settings - an operator comparing this screen
  * to the file on the box should see the same string, not a value they have to
  * mentally reassemble.
  */

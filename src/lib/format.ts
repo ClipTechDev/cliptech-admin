@@ -84,7 +84,7 @@ export function formatHandle(username: string): string {
  * Seconds back into the duration an operator wrote.
  *
  * The system status endpoint sends job intervals as a number because monitors
- * threshold on one, but "5m" is what sits in the settings file and what the
+ * threshold on one, but "5m" is what sits in the stored settings and what the
  * settings screen shows - so the two screens should not disagree about the
  * same value.
  */

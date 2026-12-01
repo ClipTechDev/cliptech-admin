@@ -6,7 +6,7 @@ import { z } from "zod";
  *
  * These are the background jobs' operational knobs - the values an operator
  * changes without a deploy. Durations cross the wire as Go duration strings
- * ("5m", "1h30m"), not as numbers, so they stay readable in the settings file
+ * ("5m", "1h30m"), not as numbers, so they stay readable in the stored settings
  * this API rewrites.
  */
 
@@ -25,7 +25,6 @@ export type WorkerSettings = {
    * reading the page still needs to know the cadence.
    */
   notify_interval: string;
-  startup_delay: string;
 };
 
 export type TrackingSettings = {
@@ -206,7 +205,6 @@ export const settingsFormSchema = z.object({
     refresh_interval: duration,
     reverify_interval: duration,
     credit_interval: duration,
-    startup_delay: duration,
   }),
   tracking: z.object({
     batch_limit: count("Batch limit", MAX_BATCH_LIMIT),
@@ -253,7 +251,6 @@ export function settingsFormDefaults(settings: Settings): SettingsFormValues {
       refresh_interval: settings.worker.refresh_interval,
       reverify_interval: settings.worker.reverify_interval,
       credit_interval: settings.worker.credit_interval,
-      startup_delay: settings.worker.startup_delay,
     },
     tracking: { ...settings.tracking },
     payout: {

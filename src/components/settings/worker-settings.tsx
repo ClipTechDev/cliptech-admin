@@ -97,19 +97,12 @@ export function WorkerSettingsFields({
           fallback={defaults.worker.credit_interval}
           description="How often campaigns are checked for a crossed budget threshold."
         />
-        <DurationField
-          control={control}
-          name="worker.startup_delay"
-          label="Startup delay"
-          fallback={defaults.worker.startup_delay}
-          description="How long after boot the first run of each job fires, giving the connection pool time to fill."
-        />
       </Grid>
 
       <ReadOnlyField
         label="Notify interval"
         value={current.worker.notify_interval}
-        note="How often the notification outbox is drained. Read-only: settings.WorkerPatch has no field for it, so the API accepts no change to it over this route — it is set in the settings file on the box."
+        note="How often the notification outbox is drained. Read-only: settings.WorkerPatch has no field for it, so the API accepts no change to it over this route — it stays at its built-in default."
       />
     </div>
   );
