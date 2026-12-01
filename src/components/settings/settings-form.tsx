@@ -52,7 +52,7 @@ export function SettingsForm() {
       onRetry={() => void refetch()}
     >
       {data && (
-        <SettingsFields settings={data.settings} defaults={data.defaults} file={data.file} />
+        <SettingsFields settings={data.settings} defaults={data.defaults} storage={data.storage} />
       )}
     </QueryState>
   );
@@ -61,11 +61,11 @@ export function SettingsForm() {
 function SettingsFields({
   settings,
   defaults,
-  file,
+  storage,
 }: {
   settings: Settings;
   defaults: Settings;
-  file: string;
+  storage: string;
 }) {
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsFormSchema),
@@ -74,6 +74,7 @@ function SettingsFields({
 
   const updateSettings = useUpdateSettingsMutation();
   const [confirmPause, setConfirmPause] = React.useState<SettingsFormValues | null>(null);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
 
   // Re-seed from the record after a save, so the form shows what was actually
   // stored - the thresholds re-joined from the parsed array included.
@@ -100,6 +101,7 @@ function SettingsFields({
       return;
     }
 
+    setSaveError(null);
     return updateSettings.mutateAsync(patch, {
       onSuccess: (response) =>
         toast.success(
@@ -107,7 +109,11 @@ function SettingsFields({
             ? `Saved: ${response.changed.join(", ")}`
             : "Settings saved"
         ),
-      onError: (saveError) => toast.error(errorMessage(saveError)),
+      onError: (error) => {
+        const message = errorMessage(error);
+        setSaveError(message);
+        toast.error("Settings not saved", { description: message, duration: 10000 });
+      },
     });
   }
 
@@ -174,9 +180,31 @@ function SettingsFields({
             </TabsContent>
 
             <TabsContent value="about" className="min-w-0 pt-4">
-              <About file={file} />
+              <About storage={storage} />
             </TabsContent>
           </Tabs>
+
+          {saveError && (
+            <div
+              role="alert"
+              className="border-destructive/40 bg-destructive/5 flex items-start justify-between gap-4 rounded-lg border p-4"
+            >
+              <div className="min-w-0">
+                <p className="text-destructive text-sm font-medium">
+                  Not saved — the settings in force have not changed
+                </p>
+                <p className="text-muted-foreground mt-1 text-sm break-words">{saveError}</p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSaveError(null)}
+              >
+                Dismiss
+              </Button>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-2 border-t pt-6">
             <Button type="submit" disabled={updateSettings.isPending || !hasChanges}>
@@ -186,7 +214,10 @@ function SettingsFields({
               type="button"
               variant="outline"
               disabled={!hasChanges || updateSettings.isPending}
-              onClick={() => form.reset(settingsFormDefaults(settings))}
+              onClick={() => {
+                form.reset(settingsFormDefaults(settings));
+                setSaveError(null);
+              }}
             >
               Discard
             </Button>
@@ -209,24 +240,25 @@ function SettingsFields({
   );
 }
 
-function About({ file }: { file: string }) {
+function About({ storage }: { storage: string }) {
   return (
     <DetailList
       items={[
         {
-          label: "Settings file",
-          value: <code className="text-xs break-all">{file}</code>,
+          label: "Stored in",
+          value: <code className="text-xs break-all">{storage}</code>,
           wide: true,
         },
         {
           label: "Scope",
           value:
-            "Local to the machine the API runs on, and rewritten by this form. Separate from config.yaml, which lists the values the database will accept and is version-controlled.",
+            "Shared by the API and the background worker, and kept across restarts and deploys. Separate from config.yaml, which lists the values the database will accept and is version-controlled.",
           wide: true,
         },
         {
           label: "When changes apply",
-          value: "From each job's next tick. No restart or deploy is needed.",
+          value:
+            "Within about 30 seconds everywhere, from each job's next run. The worker runs on a Cloud Scheduler trigger, so an interval shorter than that schedule has no effect: a job runs at most once per trigger.",
           wide: true,
         },
       ]}

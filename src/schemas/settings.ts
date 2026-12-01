@@ -72,8 +72,8 @@ export type SettingsResponse = {
   /** Which fields the save touched, as the API's audit trail recorded them. */
   changed?: string[];
   settings: {
-    /** Where the settings file lives on the box, for whoever has to look. */
-    file: string;
+    /** Where the API keeps the settings, for whoever has to look. */
+    storage: string;
     settings: Settings;
     defaults: Settings;
   };
