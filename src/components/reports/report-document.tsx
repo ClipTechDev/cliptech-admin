@@ -66,7 +66,6 @@ export function ReportDocument({ report }: { report: ReportDocumentType }) {
             </nav>
           )}
 
-          <p className="text-muted-foreground text-xs">Confidential — for the intended recipient only.</p>
         </header>
 
         {report.sections.map((section) => (
@@ -79,7 +78,6 @@ export function ReportDocument({ report }: { report: ReportDocumentType }) {
               <h2 className="font-heading text-2xl font-bold tracking-tight">
                 {sectionNumber(section.number)}. {section.title}
               </h2>
-              <p className="text-muted-foreground text-sm">{section.summary}</p>
             </div>
             {section.blocks.map((block) => (
               <ReportBlockView key={block.key} block={block} />
