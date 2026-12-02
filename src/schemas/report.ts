@@ -46,12 +46,26 @@ export type ReportSeries = {
   values: (number | null)[];
 };
 
+export type ReportHighlight = {
+  from: string;
+  to: string;
+  label?: string;
+};
+
 export type ReportChart = {
   type: "line" | "bar";
   x_kind: ReportValueKind;
   y_kind: ReportValueKind;
   categories: string[];
   series: ReportSeries[];
+  highlights?: ReportHighlight[];
+};
+
+export type ReportChartPanel = {
+  key: string;
+  title: string;
+  description?: string;
+  chart: ReportChart;
 };
 
 type BlockBase = {
@@ -64,6 +78,7 @@ export type ReportBlock =
   | (BlockBase & { type: "metrics"; metrics: ReportMetric[] })
   | (BlockBase & { type: "table"; table: ReportTable })
   | (BlockBase & { type: "chart"; chart: ReportChart })
+  | (BlockBase & { type: "chart_grid"; charts: ReportChartPanel[] })
   | (BlockBase & { type: "notes"; notes: string[] });
 
 export type ReportBlockType = ReportBlock["type"];

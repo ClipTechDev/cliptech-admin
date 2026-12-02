@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 
 import type { ReportBlock, ReportBlockType } from "@/schemas/report";
 import { ChartBlock } from "@/components/reports/blocks/chart-block";
+import { ChartGridBlock } from "@/components/reports/blocks/chart-grid-block";
 import { MetricsBlock } from "@/components/reports/blocks/metrics-block";
 import { NotesBlock } from "@/components/reports/blocks/notes-block";
 import { TableBlock } from "@/components/reports/blocks/table-block";
@@ -18,6 +19,7 @@ const renderers: BlockRenderers = {
   metrics: ({ block }) => <MetricsBlock metrics={block.metrics} />,
   table: ({ block }) => <TableBlock table={block.table} />,
   chart: ({ block }) => <ChartBlock chart={block.chart} title={block.title} />,
+  chart_grid: ({ block }) => <ChartGridBlock charts={block.charts} />,
   notes: ({ block }) => <NotesBlock notes={block.notes} />,
 };
 

@@ -45,7 +45,7 @@ export function TableBlock({ table }: { table: ReportTable }) {
                         "px-3 py-2 print:px-2",
                         isNumericKind(column.kind) && "text-right whitespace-nowrap tabular-nums",
                         column.kind === "text" && "min-w-32",
-                        (column.kind === "date" || column.kind === "datetime" || column.kind === "status") &&
+                        (column.kind === "date" || column.kind === "datetime" || column.kind === "status" || column.kind === "link") &&
                           "whitespace-nowrap"
                       )}
                       title={value?.note || undefined}

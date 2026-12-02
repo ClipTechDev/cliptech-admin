@@ -78,7 +78,12 @@ export function formatAxisValue(kind: ReportValueKind, value: number, context: R
   return new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
 }
 
-export function formatCategory(kind: ReportValueKind, category: string): string {
+export function formatCategory(kind: ReportValueKind, category: string, timezone = "UTC"): string {
+  if (kind === "datetime") {
+    const date = new Date(category);
+    if (Number.isNaN(date.getTime())) return category;
+    return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZone: timezone });
+  }
   if (kind !== "date") return category;
   const date = parseDateOnly(category);
   if (!date) return category;

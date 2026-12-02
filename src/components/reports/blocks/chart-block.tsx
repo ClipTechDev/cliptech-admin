@@ -2,11 +2,11 @@
 
 import * as React from "react";
 
-import { formatAxisValue, formatCategory, formatScalar } from "@/lib/report-format";
+import { formatAxisValue, formatCategory, formatReportDateTime, formatScalar } from "@/lib/report-format";
 import type { ReportChart } from "@/schemas/report";
 import { useReportFormat } from "@/components/reports/report-context";
 
-const HEIGHT = 260;
+const DEFAULT_HEIGHT = 260;
 const PAD = { top: 16, right: 64, bottom: 32, left: 56 };
 const MAX_BAR = 24;
 const BAR_GAP = 2;
@@ -14,16 +14,20 @@ const RADIUS = 4;
 const TICK_COUNTS = [4, 5, 3, 2];
 const LABELLED_BARS = 8;
 const LABEL_CLEARANCE = 12;
+const MARKED_POINTS = 24;
+const X_LABEL_SPACING = 56;
+const SERIES_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+
+type Point = readonly [number, number];
 
 type LineGeometry = {
   key: string;
   color: string;
-  points: (readonly [number, number])[];
-  end: readonly [number, number];
+  points: Point[];
+  end: Point;
   endValue: number;
   labelled: boolean;
 };
-const SERIES_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = React.useRef<T>(null);
@@ -68,30 +72,44 @@ function barPath(x: number, y: number, width: number, height: number): string {
   ].join(" ");
 }
 
-function labelStride(count: number, plotWidth: number): number {
-  const fits = Math.max(1, Math.floor(plotWidth / 64));
-  return Math.max(1, Math.ceil(count / fits));
+function timeOf(category: string): number {
+  return new Date(category).getTime();
 }
 
-export function ChartBlock({ chart, title }: { chart: ReportChart; title?: string }) {
+export function ChartBlock({
+  chart,
+  title,
+  height = DEFAULT_HEIGHT,
+}: {
+  chart: ReportChart;
+  title?: string;
+  height?: number;
+}) {
   const context = useReportFormat();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = React.useState<number | null>(null);
 
   const count = chart.categories.length;
   const plotWidth = Math.max(width - PAD.left - PAD.right, 40);
-  const plotHeight = HEIGHT - PAD.top - PAD.bottom;
+  const plotHeight = height - PAD.top - PAD.bottom;
 
   const maxValue = niceMax(
     Math.max(0, ...chart.series.flatMap((series) => series.values.map((value) => value ?? 0)))
   );
   const y = (value: number) => PAD.top + plotHeight - (value / maxValue) * plotHeight;
 
+  const timed = chart.type === "line" && chart.x_kind === "datetime" && count > 1;
+  const times = timed ? chart.categories.map(timeOf) : [];
+  const start = timed ? Math.min(...times) : 0;
+  const span = timed ? Math.max(...times) - start || 1 : 1;
+  const atTime = (time: number) => PAD.left + ((time - start) / span) * plotWidth;
+
   const band = count > 0 ? plotWidth / count : plotWidth;
-  const center = (index: number) =>
-    chart.type === "line" && count > 1
-      ? PAD.left + (index / (count - 1)) * plotWidth
-      : PAD.left + band * index + band / 2;
+  const center = (index: number) => {
+    if (timed) return atTime(times[index]);
+    if (chart.type === "line" && count > 1) return PAD.left + (index / (count - 1)) * plotWidth;
+    return PAD.left + band * index + band / 2;
+  };
 
   const groupWidth = Math.min(band * 0.7, MAX_BAR * chart.series.length + BAR_GAP * (chart.series.length - 1));
   const barWidth = Math.max(
@@ -105,7 +123,7 @@ export function ChartBlock({ chart, title }: { chart: ReportChart; title?: strin
     chart.series.forEach((series, seriesIndex) => {
       const points = series.values
         .map((value, index) => (value === null ? null : ([center(index), y(value)] as const)))
-        .filter((point): point is readonly [number, number] => point !== null);
+        .filter((point): point is Point => point !== null);
       if (points.length === 0) return;
       const end = points[points.length - 1];
       const labelled = placedLabels.every((placed) => Math.abs(placed - end[1]) >= LABEL_CLEARANCE);
@@ -121,9 +139,35 @@ export function ChartBlock({ chart, title }: { chart: ReportChart; title?: strin
     });
   }
 
-  const stride = labelStride(count, plotWidth);
+  const highlights = (chart.highlights ?? [])
+    .map((highlight) => {
+      if (timed) {
+        const from = atTime(timeOf(highlight.from));
+        const to = atTime(timeOf(highlight.to));
+        return { ...highlight, x: Math.min(from, to), width: Math.max(Math.abs(to - from), 2) };
+      }
+      const from = chart.categories.indexOf(highlight.from);
+      const to = chart.categories.indexOf(highlight.to);
+      if (from < 0 || to < 0) return null;
+      const left = center(Math.min(from, to)) - (chart.type === "bar" ? band / 2 : 0);
+      const right = center(Math.max(from, to)) + (chart.type === "bar" ? band / 2 : 0);
+      return { ...highlight, x: left, width: Math.max(right - left, 2) };
+    })
+    .filter((highlight) => highlight !== null);
+
+  const xLabels: number[] = [];
+  for (let index = 0; index < count; index++) {
+    const previous = xLabels.at(-1);
+    if (previous === undefined || center(index) - center(previous) >= X_LABEL_SPACING) {
+      xLabels.push(index);
+    } else if (index === count - 1 && xLabels.length > 1) {
+      xLabels[xLabels.length - 1] = index;
+    }
+  }
+
   const tickTotal = tickCount(maxValue);
   const ticks = Array.from({ length: tickTotal + 1 }, (_, i) => (maxValue / tickTotal) * i);
+  const marked = chart.type === "line" && count <= MARKED_POINTS;
 
   function onMove(event: React.MouseEvent<SVGRectElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -140,8 +184,14 @@ export function ChartBlock({ chart, title }: { chart: ReportChart; title?: strin
     setHover(nearest);
   }
 
+  function categoryLabel(index: number, full = false): string {
+    const category = chart.categories[index];
+    if (chart.x_kind === "datetime" && full) return formatReportDateTime(category, context.timezone);
+    return formatCategory(chart.x_kind, category, context.timezone);
+  }
+
   const summary = `${title ?? "Chart"}: ${chart.series.map((s) => s.label).join(", ")} across ${count} ${
-    chart.x_kind === "date" ? "days" : "categories"
+    chart.x_kind === "date" ? "days" : chart.x_kind === "datetime" ? "readings" : "categories"
   }.`;
 
   return (
@@ -151,7 +201,7 @@ export function ChartBlock({ chart, title }: { chart: ReportChart; title?: strin
           {chart.series.map((series, index) => (
             <span key={series.key} className="text-muted-foreground inline-flex items-center gap-1.5">
               <span
-                className="inline-block h-0.5 w-4 rounded-full"
+                className="inline-block w-4 rounded-full"
                 style={{ background: SERIES_COLORS[index % SERIES_COLORS.length], height: chart.type === "bar" ? 8 : 2 }}
               />
               {series.label}
@@ -161,7 +211,30 @@ export function ChartBlock({ chart, title }: { chart: ReportChart; title?: strin
       )}
 
       <div ref={ref} className="relative w-full">
-        <svg width={width} height={HEIGHT} role="img" aria-label={summary} className="block overflow-visible">
+        <svg width={width} height={height} role="img" aria-label={summary} className="block overflow-visible">
+          {highlights.map((highlight, index) => (
+            <g key={index}>
+              <rect
+                x={highlight.x}
+                y={PAD.top}
+                width={highlight.width}
+                height={plotHeight}
+                fill="var(--muted-foreground)"
+                opacity={0.12}
+              />
+              {highlight.label && (
+                <text
+                  x={highlight.x + highlight.width / 2}
+                  y={PAD.top - 4}
+                  textAnchor="middle"
+                  className="fill-muted-foreground text-[10px] font-medium"
+                >
+                  {highlight.label}
+                </text>
+              )}
+            </g>
+          ))}
+
           {ticks.map((tick) => (
             <g key={tick}>
               <line
@@ -184,19 +257,17 @@ export function ChartBlock({ chart, title }: { chart: ReportChart; title?: strin
             </g>
           ))}
 
-          {chart.categories.map((category, index) =>
-            index % stride === 0 || index === count - 1 ? (
-              <text
-                key={category}
-                x={center(index)}
-                y={PAD.top + plotHeight + 18}
-                textAnchor="middle"
-                className="fill-muted-foreground text-[10px]"
-              >
-                {formatCategory(chart.x_kind, category)}
-              </text>
-            ) : null
-          )}
+          {xLabels.map((index) => (
+            <text
+              key={chart.categories[index]}
+              x={center(index)}
+              y={PAD.top + plotHeight + 18}
+              textAnchor="middle"
+              className="fill-muted-foreground text-[10px] tabular-nums"
+            >
+              {categoryLabel(index)}
+            </text>
+          ))}
 
           {chart.type === "bar" &&
             chart.series.map((series, seriesIndex) =>
@@ -245,9 +316,18 @@ export function ChartBlock({ chart, title }: { chart: ReportChart; title?: strin
                   strokeLinejoin="round"
                   strokeLinecap="round"
                 />
-                {line.points.length === 1 && (
-                  <circle cx={line.end[0]} cy={line.end[1]} r={4} fill={line.color} />
-                )}
+                {(marked || line.points.length === 1) &&
+                  line.points.map(([px, py], index) => (
+                    <circle
+                      key={index}
+                      cx={px}
+                      cy={py}
+                      r={4}
+                      fill={line.color}
+                      stroke="var(--background)"
+                      strokeWidth={2}
+                    />
+                  ))}
                 {line.labelled && (
                   <text
                     x={line.end[0] + 8}
@@ -279,7 +359,7 @@ export function ChartBlock({ chart, title }: { chart: ReportChart; title?: strin
                     key={series.key}
                     cx={center(hover)}
                     cy={y(value)}
-                    r={4}
+                    r={5}
                     fill={SERIES_COLORS[seriesIndex % SERIES_COLORS.length]}
                     stroke="var(--background)"
                     strokeWidth={2}
@@ -304,10 +384,10 @@ export function ChartBlock({ chart, title }: { chart: ReportChart; title?: strin
           <div
             className="bg-popover text-popover-foreground pointer-events-none absolute top-2 z-10 min-w-36 rounded-md border px-3 py-2 text-xs shadow-md print:hidden"
             style={{
-              left: Math.min(Math.max(center(hover) - 72, 0), Math.max(width - 160, 0)),
+              left: Math.min(Math.max(center(hover) - 72, 0), Math.max(width - 180, 0)),
             }}
           >
-            <p className="mb-1 font-medium">{formatCategory(chart.x_kind, chart.categories[hover])}</p>
+            <p className="mb-1 font-medium">{categoryLabel(hover, true)}</p>
             {chart.series.map((series, seriesIndex) => {
               const value = series.values[hover];
               return (
