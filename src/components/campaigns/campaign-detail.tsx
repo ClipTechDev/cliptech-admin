@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink, FileText } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 
@@ -93,6 +94,10 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
                   isRefreshing={isFetching || membersFetching}
                   updatedAt={dataUpdatedAt}
                 />
+                <Button variant="outline" render={<Link href={`/campaigns/${campaign.id}/report`} />}>
+                  <FileText />
+                  Report
+                </Button>
                 <Button
                   variant="outline"
                   render={

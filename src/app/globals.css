@@ -162,3 +162,29 @@
     filter: invert(1);
   }
 }
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-inset"] > header {
+    display: none !important;
+  }
+
+  .tsqd-parent-container,
+  nextjs-portal {
+    display: none !important;
+  }
+
+  [data-slot="sidebar-inset"] {
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
