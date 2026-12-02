@@ -15,15 +15,11 @@ import { QueryState } from "@/components/shared/query-state";
 import { RefreshButton } from "@/components/shared/refresh-button";
 import { ReportDocument } from "@/components/reports/report-document";
 
-function browserTimezone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
-
-function timezoneOptions(current: string): string[] {
-  const zones =
-    typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
-  return Array.from(new Set([current, browserTimezone(), "UTC", ...zones]));
-}
+const TIMEZONES = [
+  { value: "Asia/Kolkata", label: "Asia/Kolkata (IST)" },
+  { value: "UTC", label: "UTC" },
+];
+const DEFAULT_TIMEZONE = TIMEZONES[0].value;
 
 function parseSections(raw: string | null): string[] {
   return raw ? raw.split(",").filter(Boolean) : [];
@@ -33,7 +29,7 @@ export function ReportView({ campaignId }: { campaignId: string }) {
   const [tzParam, setTzParam] = useUrlParam("tz");
   const [sectionsParam, setSectionsParam] = useUrlParam("sections");
 
-  const timezone = tzParam || browserTimezone();
+  const timezone = TIMEZONES.find((zone) => zone.value === tzParam)?.value ?? DEFAULT_TIMEZONE;
   const sections = React.useMemo(() => parseSections(sectionsParam), [sectionsParam]);
   const options = React.useMemo(() => ({ timezone, sections }), [timezone, sections]);
 
@@ -41,7 +37,6 @@ export function ReportView({ campaignId }: { campaignId: string }) {
     useCampaignReportQuery(campaignId, options);
   const { data: catalog = [] } = useReportSectionsQuery();
 
-  const zones = React.useMemo(() => timezoneOptions(timezone), [timezone]);
   const sectionOptions = catalog.map((section) => ({
     value: section.key,
     label: section.title,
@@ -67,14 +62,19 @@ export function ReportView({ campaignId }: { campaignId: string }) {
                 Campaign
               </Button>
 
-              <Select value={timezone} onValueChange={(next) => setTzParam(next ? String(next) : null)}>
-                <SelectTrigger className="w-56" aria-label="Report timezone">
-                  <SelectValue />
+              <Select
+                value={timezone}
+                onValueChange={(next) => setTzParam(next && next !== DEFAULT_TIMEZONE ? String(next) : null)}
+              >
+                <SelectTrigger className="w-48" aria-label="Report timezone">
+                  <SelectValue>
+                    {(value: string) => TIMEZONES.find((zone) => zone.value === value)?.label ?? value}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {zones.map((zone) => (
-                    <SelectItem key={zone} value={zone}>
-                      {zone}
+                  {TIMEZONES.map((zone) => (
+                    <SelectItem key={zone.value} value={zone.value}>
+                      {zone.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
