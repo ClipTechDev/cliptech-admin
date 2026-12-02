@@ -26,7 +26,7 @@ export function ReportBlockView({ block }: { block: ReportBlock }) {
   if (!Renderer) return null;
 
   return (
-    <section className="min-w-0 space-y-3">
+    <section className={block.type === "chart" ? "min-w-0 space-y-3 break-inside-avoid" : "min-w-0 space-y-3"}>
       {(block.title || block.description) && (
         <div className="space-y-1">
           {block.title && <h3 className="text-sm font-semibold">{block.title}</h3>}

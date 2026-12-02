@@ -16,15 +16,15 @@ export function TableBlock({ table }: { table: ReportTable }) {
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-lg border print:overflow-visible">
+        <table className="w-full text-sm print:text-[11px]">
           <thead className="bg-muted/60 text-left">
             <tr>
               {table.columns.map((column) => (
                 <th
                   key={column.key}
                   className={cn(
-                    "px-3 py-2 font-medium whitespace-nowrap",
+                    "px-3 py-2 font-medium whitespace-nowrap print:px-2 print:whitespace-normal",
                     isNumericKind(column.kind) && "text-right"
                   )}
                 >
@@ -42,7 +42,7 @@ export function TableBlock({ table }: { table: ReportTable }) {
                     <td
                       key={column.key}
                       className={cn(
-                        "px-3 py-2",
+                        "px-3 py-2 print:px-2",
                         isNumericKind(column.kind) && "text-right whitespace-nowrap tabular-nums",
                         column.kind === "text" && "min-w-32",
                         (column.kind === "date" || column.kind === "datetime" || column.kind === "status") &&
